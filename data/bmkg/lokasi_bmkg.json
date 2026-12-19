@@ -1,0 +1,50 @@
+{
+  "sumber": "https://www.bmkg.go.id/publik/cuaca/{kode_adm4}",
+  "lokasi": [
+    {
+      "lokasi": "mataram",
+      "nama": "Mataram",
+      "kode_adm4": "52.71.02.1002"
+    },
+    {
+      "lokasi": "praya",
+      "nama": "Praya",
+      "kode_adm4": "52.02.01.1001"
+    },
+    {
+      "lokasi": "kuta",
+      "nama": "Kuta",
+      "kode_adm4": "52.02.04.2009"
+    },
+    {
+      "lokasi": "selong",
+      "nama": "Selong",
+      "kode_adm4": "52.03.07.1002"
+    },
+    {
+      "lokasi": "pringgabaya",
+      "nama": "Pringgabaya",
+      "kode_adm4": "52.03.08.2006"
+    },
+    {
+      "lokasi": "sembalun",
+      "nama": "Sembalun",
+      "kode_adm4": "52.03.15.2002"
+    },
+    {
+      "lokasi": "bayan",
+      "nama": "Bayan",
+      "kode_adm4": "52.08.04.2001"
+    },
+    {
+      "lokasi": "tanjung",
+      "nama": "Tanjung",
+      "kode_adm4": "52.08.01.2001"
+    },
+    {
+      "lokasi": "sekotong",
+      "nama": "Sekotong",
+      "kode_adm4": "52.01.07.2001"
+    }
+  ]
+}
