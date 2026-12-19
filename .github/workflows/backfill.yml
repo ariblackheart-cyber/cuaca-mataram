@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mulai:
-        description: "Isi riwayat mulai tanggal (YYYY-MM-DD)"
+        description: "Isi slot yang hilang mulai tanggal (YYYY-MM-DD), termasuk celah di tengah"
         default: "2023-01-01"
         required: true
 

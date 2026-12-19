@@ -1,4 +1,4 @@
-"""Isi riwayat data/history.csv mundur sampai tanggal tertentu (sekali jalan).
+"""Isi slot riwayat data/history.csv yang hilang, dari tanggal tertentu sampai kemarin (sekali jalan).
 
 Sumber: Open-Meteo Historical Forecast API (data model per 15 menit,
 diambil slot :00 dan :30). Slot yang sudah ada di history.csv tidak ditimpa.
@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch  # noqa: E402  (pakai konstanta & kamus kondisi yang sama)
@@ -83,14 +83,28 @@ def main():
         with open(fetch.HIST, newline="", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 hist[r["waktu_wita"]] = r
-    end_all = date.fromisoformat(min(hist)[:10]) - timedelta(days=1) if hist else date.today()
+    # isi semua slot yang hilang dari tanggal mulai sampai kemarin (WITA): sebelum data pertama maupun celah di tengah
+    end_all = datetime.now(timezone(timedelta(hours=8))).date() - timedelta(days=1)
     if end_all < start:
-        print("Riwayat sudah mencakup tanggal itu.")
+        print("Tanggal mulai harus sebelum hari ini.")
         return
+
+    def missing(a, b):
+        d = a
+        while d <= b:
+            for hh in range(24):
+                for mm in ("00", "30"):
+                    if f"{d.isoformat()}T{hh:02d}:{mm}" not in hist:
+                        return True
+            d += timedelta(days=1)
+        return False
 
     added, cur, failed = 0, start, []
     while cur <= end_all:
         stop = min(cur + timedelta(days=30), end_all)  # potongan ±1 bulan
+        if not missing(cur, stop):
+            cur = stop + timedelta(days=1)
+            continue
         try:
             chunk = rows_for(cur, stop)
         except Exception as e:
