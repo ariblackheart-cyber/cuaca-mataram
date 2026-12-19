@@ -127,6 +127,7 @@ def cari_kode(kab, nama_desa, nama_kec):
     if not kec_cocok:
         print(f"::warning::Kecamatan {nama_kec} tidak ditemukan di {kab}", flush=True)
         return None
+    terbaca = []
     for kec in kec_cocok:
         kosong = 0
         for awal in (1000, 2000):
@@ -136,17 +137,18 @@ def cari_kode(kab, nama_desa, nama_kec):
                 time.sleep(1.2)
                 if not d:
                     kosong += 1
-                    if kosong >= 6:
+                    if kosong >= 10:
                         break
                     continue
                 kosong = 0
                 nd = norm(lokasi_of(d).get("desa"))
+                terbaca.append(f"{kode}={lokasi_of(d).get('desa')}")
                 for target in nama_desa:
                     if nd == norm(target):
                         print(f"  ketemu: {kode} = {lokasi_of(d).get('desa')}, {lokasi_of(d).get('kecamatan')}", flush=True)
                         return kode
             kosong = 0
-    print(f"::warning::Desa {nama_desa} tidak ditemukan", flush=True)
+    print(f"::warning::Desa {nama_desa} tidak ditemukan. Yang terbaca: {', '.join(terbaca) or '-'}", flush=True)
     return None
 
 
