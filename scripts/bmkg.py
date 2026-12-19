@@ -44,7 +44,7 @@ TARGET = [
     ("selong",      "Selong",      "52.03", ["Selong", "Selong Kota"],            None),
     ("pringgabaya", "Pringgabaya", "52.03", ["Pringgabaya"],                      None),
     ("sembalun",    "Sembalun",    "52.03", ["Sembalun Lawang", "Sembalun"],      None),
-    ("sambelia",    "Sambelia",    "52.03", ["Sambelia"],                         None),
+    ("sambelia",    "Sambelia",    "52.03", ["Sambalia", "Sambelia"],             "52.03.10.2003"),  # BMKG menulis "Sambalia"
     ("bayan",       "Bayan",       "52.08", ["Bayan"],                            None),
     ("tanjung",     "Tanjung",     "52.08", ["Tanjung"],                          None),
     ("sekotong",    "Sekotong",    "52.01", ["Sekotong Tengah", "Sekotong"],      None),
