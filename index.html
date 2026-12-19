@@ -98,6 +98,15 @@ td.kd{font-family:var(--body);text-align:left}
 .chips button[aria-selected="true"] small{color:var(--panel);opacity:.8}
 details.more{margin-top:10px}
 details.more summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;padding:6px 0}
+.slot .c{font-size:10px;color:var(--muted);line-height:1.15;margin-top:2px;min-height:23px}
+.slot .om{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+.slot.newday{border-left:3px solid var(--accent)}
+.bm-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin:2px 0 10px}
+.bm-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+@media (min-width:560px){.bm-sum{grid-template-columns:repeat(3,minmax(0,180px))}}
+.bm-sum div{background:var(--accent-soft);border-radius:10px;padding:8px 10px;min-width:0}
+.bm-sum .v{font-size:14px}
+td.diff-up{color:var(--heat)} td.diff-dn{color:var(--cool)}
 footer{color:var(--muted);font-size:12px}
 footer a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -139,6 +148,20 @@ footer a{color:var(--accent)}
     <div class="days" id="days"><div class="empty">Memuat…</div></div>
   </section>
 
+  <section aria-labelledby="bmkgH" class="full">
+    <h2 id="bmkgH">Prakiraan BMKG</h2>
+    <p class="sub">Prakiraan resmi BMKG per 3 jam, 3 hari ke depan · pilih lokasi</p>
+    <div class="chips" id="bmLoc" role="tablist" aria-label="Pilih lokasi BMKG"></div>
+    <div class="bm-meta" id="bmMeta"></div>
+    <div class="bm-sum" id="bmSum"></div>
+    <div class="strip" id="bmStrip"><div class="empty">Memuat prakiraan BMKG…</div></div>
+    <details class="more" id="bmMore"><summary>Tabel lengkap</summary>
+      <div class="tbl"><table><thead id="bmHead"></thead><tbody id="bmBody"></tbody></table></div>
+    </details>
+    <div class="btns" style="margin-top:12px"><a class="btn ghost" id="bmCsv" href="data/bmkg/lokasi_bmkg.json" download>Unduh arsip BMKG bulan ini</a></div>
+    <p class="note" id="bmNote">Sumber: BMKG (bmkg.go.id), diambil otomatis setiap 3 jam. Suhu terasa dihitung dari suhu, kelembapan, dan angin BMKG (rumus Steadman/BoM).</p>
+  </section>
+
   <section aria-labelledby="olH" class="full">
     <h2 id="olH">Tren 30 hari</h2>
     <p class="sub" id="olSub">Prakiraan jangka panjang ECMWF EC46 · untuk melihat kecenderungan, bukan kepastian harian</p>
@@ -175,7 +198,7 @@ footer a{color:var(--accent)}
     <p class="note">Satuan: °C, %, mm per 30 menit, km/jam, hPa. Nilai per 30 menit untuk wilayah Lombok berasal dari model cuaca (sebagian hasil interpolasi), bukan stasiun pengamatan.</p>
   </section>
 
-  <footer class="full">Data cuaca dari <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0).</footer>
+  <footer class="full">Data cuaca dari <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0) dan prakiraan <a href="https://www.bmkg.go.id/" rel="noopener">BMKG</a>.</footer>
 </div>
 
 <script>
@@ -338,6 +361,72 @@ $("dlRange").addEventListener("click",()=>{
   a.href=URL.createObjectURL(blob);a.download=`cuaca-mataram-${range?range+"hari":"semua"}-${n.getUTCFullYear()}${pad(n.getUTCMonth()+1)}${pad(n.getUTCDate())}.csv`;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 });
+/* ---- Prakiraan BMKG ---- */
+let bmLokasi=[], bmSel=null, bmCache={};
+try{bmSel=localStorage.getItem("cuaca-bmkg-lokasi")}catch(e){}
+// suhu terasa (Steadman / Bureau of Meteorology): AT = T + 0,33e − 0,70v − 4,00 ; e tekanan uap (hPa), v angin (m/s)
+function terasa(t,hu,wsKmh){if(t===""||t==null||hu==null||wsKmh==null)return null;const e=hu/100*6.105*Math.exp(17.27*t/(237.7+t));return t+0.33*e-0.70*(wsKmh/3.6)-4.00}
+// "2026-12-19 11:00:00" (WITA) → kunci "2026-12-19T11:00" seperti waktu_wita Open-Meteo
+const bmKey=lt=>String(lt).slice(0,16).replace(" ","T");
+function bmEntries(j){const c=((j.data||[])[0]||{}).cuaca||[];return c.flat().filter(e=>e&&e.local_datetime)}
+async function loadBmkg(bust){
+  try{
+    const L=await (await fetch("data/bmkg/lokasi_bmkg.json"+bust,{cache:"no-store"})).json();
+    bmLokasi=L.lokasi||[];
+  }catch(e){$("bmStrip").innerHTML='<div class="empty">Prakiraan BMKG belum tersedia.</div>';return}
+  if(!bmLokasi.length)return;
+  {const n=nowWita(),ym=`${n.getUTCFullYear()}-${pad(n.getUTCMonth()+1)}`;$("bmCsv").href=`data/bmkg/bmkg-${ym}.csv`;$("bmCsv").setAttribute("download",`cuaca-bmkg-${ym}.csv`)}
+  if(!bmSel||!bmLokasi.some(l=>l.lokasi===bmSel))bmSel=bmLokasi[0].lokasi;
+  bmCache={};
+  renderBmkgChips();await showBmkg(bust);
+}
+function renderBmkgChips(){
+  $("bmLoc").innerHTML=bmLokasi.map(l=>`<button type="button" role="tab" data-l="${esc(l.lokasi)}" aria-selected="${l.lokasi===bmSel}">${esc(l.nama)}</button>`).join("");
+  $("bmLoc").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{bmSel=b.dataset.l;try{localStorage.setItem("cuaca-bmkg-lokasi",bmSel)}catch(e){}renderBmkgChips();showBmkg("?t="+Math.floor(Date.now()/3e5));$("bmStrip").scrollLeft=0}));
+}
+async function showBmkg(bust){
+  const lok=bmLokasi.find(l=>l.lokasi===bmSel); if(!lok)return;
+  let j=bmCache[lok.kode_adm4];
+  if(!j){
+    try{j=await (await fetch(`data/bmkg/terakhir/${lok.kode_adm4}.json${bust}`,{cache:"no-store"})).json();bmCache[lok.kode_adm4]=j}
+    catch(e){$("bmStrip").innerHTML=`<div class="empty">Prakiraan BMKG untuk ${esc(lok.nama)} belum tersedia.</div>`;$("bmBody").innerHTML="";$("bmSum").innerHTML="";$("bmMeta").textContent="";return}
+  }
+  if(lok.lokasi!==bmSel)return; // pilihan sudah berganti
+  const info=j.lokasi||((j.data||[])[0]||{}).lokasi||{};
+  const now=nowWita(), nowKey=`${now.getUTCFullYear()}-${pad(now.getUTCMonth()+1)}-${pad(now.getUTCDate())}T${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
+  // tampilkan mulai slot 3 jam yang sedang berjalan
+  const all=bmEntries(j), list=all.filter((e,i)=>{const nx=all[i+1];return !nx||bmKey(nx.local_datetime)>nowKey});
+  if(!list.length){$("bmStrip").innerHTML='<div class="empty">Prakiraan BMKG sudah kedaluwarsa. Tunggu pengambilan berikutnya.</div>';return}
+  // pembanding Open-Meteo (hanya Mataram, titik yang sama dengan bagian atas halaman)
+  const om={}; if(lok.lokasi==="mataram")(fc||[]).forEach(r=>om[r.waktu_wita]=r);
+  const ana=all[0]&&all[0].analysis_date?all[0].analysis_date:"";
+  const anaW=ana?new Date(Date.parse(ana+"Z")+8*3600e3):null;
+  $("bmMeta").innerHTML=`<span>${esc(info.desa||lok.nama)}, ${esc(info.kecamatan||"")}${info.kotkab?", "+esc(info.kotkab):""}</span>`+
+    (anaW?`<span>Analisis BMKG: <span class="mono">${pad(anaW.getUTCDate())} ${BULAN[anaW.getUTCMonth()]} ${pad(anaW.getUTCHours())}.${pad(anaW.getUTCMinutes())}</span> WITA</span>`:"")+
+    `<span class="mono">kode ${esc(lok.kode_adm4)}</span>`;
+  // ringkasan 24 jam ke depan
+  const day=list.slice(0,8), ts=day.map(e=>Number(e.t)).filter(v=>!isNaN(v));
+  const kond={};day.forEach(e=>kond[e.weather_desc]=(kond[e.weather_desc]||0)+1);
+  const top=Object.entries(kond).sort((a,b)=>b[1]-a[1])[0];
+  const hujan=day.filter(e=>/hujan|petir/i.test(e.weather_desc||"")).length;
+  $("bmSum").innerHTML=`<div><div class="k">24 jam ke depan</div><div class="v">${ts.length?Math.min(...ts)+"–"+Math.max(...ts)+"°C":"–"}</div></div>`+
+    `<div><div class="k">Umumnya</div><div class="v">${esc(top?top[0]:"–")}</div></div>`+
+    `<div><div class="k">Slot hujan</div><div class="v">${hujan} dari ${day.length}</div></div>`;
+  let prevDay="";
+  $("bmStrip").innerHTML=list.map(e=>{
+    const k=bmKey(e.local_datetime), d=k.slice(0,10), nd=d!==prevDay&&prevDay!==""; prevDay=d;
+    const dt=new Date(d+"T12:00:00Z"), o=om[k];
+    return `<div class="slot${nd?" newday":""}" title="${esc(e.weather_desc)}"><div class="h">${nd||k===bmKey(list[0].local_datetime)?HARI[dt.getUTCDay()]+" ":""}${k.slice(11,13)}.00</div><div class="t">${n0(e.t)}°</div><div class="c">${esc(e.weather_desc)}</div>${o?`<div class="om" title="Open-Meteo">OM ${n0(o.suhu_c)}°</div>`:""}</div>`}).join("");
+  const isOm=lok.lokasi==="mataram"&&Object.keys(om).length;
+  $("bmHead").innerHTML=`<tr><th>Waktu</th><th>Suhu</th><th>Terasa</th><th>Lembap</th><th>Angin</th><th>Awan</th><th>Kondisi</th>${isOm?"<th>Suhu OM</th><th>Selisih</th><th>Kondisi OM</th>":""}</tr>`;
+  $("bmBody").innerHTML=list.map(e=>{
+    const k=bmKey(e.local_datetime), dt=new Date(k.slice(0,10)+"T12:00:00Z"), at=terasa(Number(e.t),Number(e.hu),Number(e.ws)), o=om[k];
+    const df=o&&o.suhu_c!=null&&e.t!==""?Number(e.t)-Number(o.suhu_c):null;
+    return `<tr><td>${HARI[dt.getUTCDay()]} ${k.slice(11,13)}.00</td><td>${n0(e.t)}</td><td>${at==null?"–":n0(at)}</td><td>${n0(e.hu)}</td><td>${n0(e.ws)} ${arah(e.wd_deg)}</td><td>${n0(e.tcc)}</td><td class="kd">${esc(e.weather_desc)}</td>`+
+      (isOm?`<td>${o?n1(o.suhu_c):"–"}</td><td class="${df==null?"":df>0.5?"diff-up":df<-0.5?"diff-dn":""}">${df==null?"–":(df>0?"+":"")+df.toFixed(1)}</td><td class="kd">${o?esc(o.kondisi):"–"}</td>`:"")+`</tr>`}).join("");
+  $("bmMore").querySelector("summary").textContent=isOm?"Tabel lengkap · dibandingkan dengan Open-Meteo":"Tabel lengkap";
+}
+
 let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{if(fc.length)drawChart(fc,"fChart",true);if(rows.length)renderHistory();if(outlook)renderOutlook(outlook)},200)});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(fc.length)drawChart(fc,"fChart",true);if(rows.length)renderHistory();if(outlook)renderOutlook(outlook)});
 
@@ -345,6 +434,7 @@ async function load(){
   const bust="?t="+Math.floor(Date.now()/3e5);
   try{const f=await (await fetch("data/forecast.json"+bust,{cache:"no-store"})).json();renderNow(f);renderStrip(f);renderDays(f)}
   catch(e){$("updated").textContent="Data prakiraan belum tersedia. Jalankan workflow sekali dulu."}
+  loadBmkg(bust);
   try{const o=await (await fetch("data/outlook.json"+bust,{cache:"no-store"})).json();renderOutlook(o)}
   catch(e){$("olChart").innerHTML='<div class="empty">Tren 30 hari belum tersedia.</div>'}
   try{const txt=await (await fetch("data/history.csv"+bust,{cache:"no-store"})).text();rows=parseCSV(txt).filter(r=>r.waktu_wita);renderHistory()}

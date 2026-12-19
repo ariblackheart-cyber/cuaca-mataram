@@ -2,7 +2,7 @@ name: Perbarui data cuaca
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # tiap 30 menit (GitHub bisa terlambat beberapa menit)
+    - cron: "8,38 * * * *"   # tiap 30 menit (GitHub bisa terlambat beberapa menit)
   workflow_dispatch:          # tombol "Run workflow" untuk menjalankan manual
 
 permissions:
